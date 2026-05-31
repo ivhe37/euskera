@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ikasi Euskara — Aprende Euskera</title>
+<style>
+  :root {
+    --green: #2d6a4f;
+    --green-light: #40916c;
+    --green-pale: #d8f3dc;
+    --red: #c1121f;
+    --red-pale: #ffe0e0;
+    --gold: #e9c46a;
+    --bg: #f8f9fa;
+    --card: #ffffff;
+    --text: #1a1a2e;
+    --muted: #6c757d;
+    --radius: 12px;
+    --shadow: 0 4px 20px rgba(0,0,0,0.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* HEADER */
+  header { background: var(--green); color: white; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+  header h1 { font-size: 1.4rem; font-weight: 700; }
+  header h1 span { font-size: 0.8rem; opacity: 0.8; display: block; font-weight: 400; }
+  .xp-bar-wrap { display: flex; align-items: center; gap: 10px; }
+  .xp-label { font-size: 0.85rem; white-space: nowrap; }
+  .xp-bar { width: 140px; height: 10px; background: rgba(255,255,255,0.3); border-radius: 5px; overflow: hidden; }
+  .xp-fill { height: 100%; background: var(--gold); border-radius: 5px; transition: width 0.5s ease; }
+
+  /* NAV */
+  nav { background: white; border-bottom: 2px solid #e9ecef; display: flex; overflow-x: auto; padding: 0 16px; }
+  nav button { padding: 14px 20px; border: none; background: none; cursor: pointer; font-size: 0.9rem; color: var(--muted); border-bottom: 3px solid transparent; white-space: nowrap; transition: all 0.2s; font-weight: 500; }
+  nav button.active { color: var(--green); border-bottom-color: var(--green); }
+  nav button:hover { color: var(--green-light); }
+
+  /* MAIN */
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px; }
+
+  /* SECTION VIEWS */
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* CARDS GRID */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; margin-top: 16px; }
+  .lesson-card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; border: 2px solid transparent; }
+  .lesson-card:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,0.12); }
+  .lesson-card.locked { opacity: 0.5; cursor: not-allowed; }
+  .lesson-card.completed { border-color: var(--green); }
+  .lesson-card .icon { font-size: 2rem; margin-bottom: 8px; }
+  .lesson-card h3 { font-size: 1rem; margin-bottom: 4px; }
+  .lesson-card p { font-size: 0.8rem; color: var(--muted); }
+  .badge { display: inline-block; font-size: 0.7rem; padding: 2px 8px; border-radius: 20px; margin-top: 8px; font-weight: 600; }
+  .badge.b1 { background: #cce5ff; color: #004085; }
+  .badge.b2 { background: #fff3cd; color: #856404; }
+  .badge.b3 { background: #f8d7da; color: #721c24; }
+  .badge.done { background: var(--green-pale); color: var(--green); }
+
+  /* LESSON DETAIL */
+  .back-btn { background: none; border: none; color: var(--green); cursor: pointer; font-size: 0.9rem; margin-bottom: 16px; display: flex; align-items: center; gap: 6px; font-weight: 600; }
+  .back-btn:hover { text-decoration: underline; }
+  .lesson-header { margin-bottom: 24px; }
+  .lesson-header h2 { font-size: 1.5rem; margin-bottom: 4px; }
+  .lesson-header p { color: var(--muted); }
+
+  /* FLASHCARD */
+  .flashcard-area { perspective: 800px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  .flashcard { width: 100%; max-width: 480px; height: 220px; position: relative; transform-style: preserve-3d; transition: transform 0.5s; cursor: pointer; }
+  .flashcard.flipped { transform: rotateY(180deg); }
+  .card-face { position: absolute; inset: 0; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); display: flex; flex-direction: column; align-items: center; justify-content: center; backface-visibility: hidden; padding: 24px; text-align: center; }
+  .card-face.back { transform: rotateY(180deg); background: var(--green); color: white; }
+  .card-face .word { font-size: 2rem; font-weight: 700; margin-bottom: 8px; }
+  .card-face .hint { font-size: 0.85rem; opacity: 0.6; }
+  .card-face .pronunciation { font-size: 0.9rem; opacity: 0.8; font-style: italic; margin-top: 6px; }
+  .card-controls { display: flex; gap: 12px; margin-top: 8px; }
+  .card-controls button { padding: 10px 24px; border: none; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: opacity 0.2s; }
+  .btn-wrong { background: var(--red-pale); color: var(--red); }
+  .btn-right { background: var(--green-pale); color: var(--green); }
+  .card-progress { font-size: 0.85rem; color: var(--muted); }
+
+  /* QUIZ */
+  .quiz-question { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 28px; margin-bottom: 20px; }
+  .quiz-question h3 { font-size: 1.2rem; margin-bottom: 6px; }
+  .quiz-question .source { font-size: 0.85rem; color: var(--muted); margin-bottom: 20px; }
+  .options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .option-btn { padding: 14px; border: 2px solid #e9ecef; background: white; border-radius: 10px; cursor: pointer; font-size: 0.95rem; text-align: left; transition: all 0.2s; }
+  .option-btn:hover { border-color: var(--green-light); background: var(--green-pale); }
+  .option-btn.correct { border-color: var(--green); background: var(--green-pale); color: var(--green); font-weight: 600; }
+  .option-btn.wrong { border-color: var(--red); background: var(--red-pale); color: var(--red); }
+  .option-btn:disabled { cursor: not-allowed; }
+  .quiz-feedback { text-align: center; font-size: 1rem; font-weight: 600; margin-top: 10px; min-height: 28px; }
+  .quiz-feedback.ok { color: var(--green); }
+  .quiz-feedback.fail { color: var(--red); }
+  .next-btn { display: block; margin: 20px auto 0; padding: 12px 32px; background: var(--green); color: white; border: none; border-radius: 10px; font-size: 1rem; cursor: pointer; font-weight: 600; transition: background 0.2s; }
+  .next-btn:hover { background: var(--green-light); }
+  .next-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* RESULT */
+  .result-box { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 40px; text-align: center; }
+  .result-box .score { font-size: 3rem; font-weight: 700; color: var(--green); }
+  .result-box h2 { font-size: 1.3rem; margin: 12px 0 8px; }
+  .result-box p { color: var(--muted); margin-bottom: 24px; }
+  .result-box button { padding: 12px 28px; background: var(--green); color: white; border: none; border-radius: 10px; font-size: 1rem; cursor: pointer; font-weight: 600; margin: 6px; }
+
+  /* PHRASEBOOK */
+  .phrase-group { margin-bottom: 28px; }
+  .phrase-group h3 { font-size: 1rem; font-weight: 700; color: var(--green); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .phrase-item { background: var(--card); border-radius: 10px; padding: 14px 18px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 6px rgba(0,0,0,0.06); }
+  .phrase-item .eu { font-weight: 700; font-size: 1rem; }
+  .phrase-item .es { color: var(--muted); font-size: 0.9rem; }
+  .phrase-item .pron { font-size: 0.8rem; color: var(--green-light); font-style: italic; margin-top: 2px; }
+  .phrase-text { flex: 1; }
+  .play-btn { background: var(--green-pale); border: none; border-radius: 8px; padding: 8px 12px; cursor: pointer; font-size: 0.85rem; color: var(--green); font-weight: 600; white-space: nowrap; transition: background 0.2s; }
+  .play-btn:hover { background: var(--green); color: white; }
+
+  /* GRAMMAR */
+  .grammar-section { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; margin-bottom: 20px; }
+  .grammar-section h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 12px; color: var(--green); }
+  .grammar-section p { line-height: 1.7; margin-bottom: 10px; color: #333; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.9rem; }
+  th { background: var(--green); color: white; padding: 10px; text-align: left; }
+  td { padding: 10px; border-bottom: 1px solid #e9ecef; }
+  tr:nth-child(even) td { background: #f8f9fa; }
+  .highlight { background: var(--green-pale); border-left: 4px solid var(--green); padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 12px 0; font-style: italic; }
+
+  /* PROGRESS */
+  .progress-section { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; margin-bottom: 20px; }
+  .progress-section h3 { font-size: 1.1rem; margin-bottom: 16px; color: var(--green); font-weight: 700; }
+  .stat-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .stat-label { font-size: 0.9rem; color: var(--muted); }
+  .stat-val { font-size: 1.1rem; font-weight: 700; color: var(--text); }
+  .level-bar-wrap { margin-top: 6px; }
+  .level-bar { width: 100%; height: 14px; background: #e9ecef; border-radius: 7px; overflow: hidden; margin-top: 6px; }
+  .level-fill { height: 100%; background: linear-gradient(90deg, var(--green), var(--green-light)); border-radius: 7px; transition: width 0.6s ease; }
+  .achievements { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+  .ach { background: var(--gold); border-radius: 10px; padding: 8px 14px; font-size: 0.85rem; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+
+  /* SECTION TITLE */
+  .section-title { font-size: 1.3rem; font-weight: 700; margin-bottom: 6px; }
+  .section-sub { font-size: 0.9rem; color: var(--muted); margin-bottom: 20px; }
+
+  @media (max-width: 520px) {
+    .options { grid-template-columns: 1fr; }
+    .flashcard { height: 180px; }
+    .card-face .word { font-size: 1.5rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🌿 Ikasi Euskara <span>Aprende Euskera paso a paso</span></h1>
+  <div class="xp-bar-wrap">
+    <span class="xp-label" id="xp-label">XP: 0</span>
+    <div class="xp-bar"><div class="xp-fill" id="xp-fill" style="width:0%"></div></div>
+  </div>
+</header>
+
+<nav>
+  <button class="active" onclick="showView('lecciones')">📚 Lecciones</button>
+  <button onclick="showView('frases')">💬 Frases</button>
+  <button onclick="showView('gramatica')">📖 Gramática</button>
+  <button onclick="showView('progreso')">⭐ Progreso</button>
+</nav>
+
+<main>
+
+<!-- LECCIONES -->
+<div id="view-lecciones" class="view active">
+  <div id="lessons-list">
+    <div class="section-title">Lecciones</div>
+    <div class="section-sub">Aprende euskera de forma progresiva. Completa cada lección para desbloquear la siguiente.</div>
+    <div class="grid" id="lessons-grid"></div>
+  </div>
+  <div id="lesson-detail" style="display:none"></div>
+</div>
+
+<!-- FRASES -->
+<div id="view-frases" class="view">
+  <div class="section-title">Libro de Frases</div>
+  <div class="section-sub">Frases esenciales para el día a día. Haz clic en ▶ para escuchar la pronunciación.</div>
+  <div id="phrases-content"></div>
+</div>
+
+<!-- GRAMÁTICA -->
+<div id="view-gramatica" class="view">
+  <div class="section-title">Gramática Básica</div>
+  <div class="section-sub">Conceptos fundamentales del euskera explicados de forma clara.</div>
+  <div id="grammar-content"></div>
+</div>
+
+<!-- PROGRESO -->
+<div id="view-progreso" class="view">
+  <div class="section-title">Tu Progreso</div>
+  <div class="section-sub">Lleva un registro de tu aprendizaje.</div>
+  <div id="progress-content"></div>
+</div>
+
+</main>
+
+<script>
+// ═══════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════
+
+const LESSONS = [
+  {
+    id: 1, level: 1, title: "Saludos", icon: "👋",
+    desc: "Hola, adiós y presentaciones básicas",
+    words: [
+      { eu: "Kaixo", es: "Hola", pron: "kai-sho" },
+      { eu: "Agur", es: "Adiós", pron: "a-gur" },
+      { eu: "Egun on", es: "Buenos días", pron: "e-gun on" },
+      { eu: "Arratsalde on", es: "Buenas tardes", pron: "a-rrats-al-de on" },
+      { eu: "Gabon", es: "Buenas noches", pron: "ga-bon" },
+      { eu: "Bai", es: "Sí", pron: "bai" },
+      { eu: "Ez", es: "No", pron: "ez" },
+      { eu: "Mesedez", es: "Por favor", pron: "me-se-dez" },
+      { eu: "Eskerrik asko", es: "Muchas gracias", pron: "es-ke-rrik as-ko" },
+      { eu: "Barkatu", es: "Perdón / Disculpa", pron: "bar-ka-tu" },
+    ]
+  },
+  {
+    id: 2, level: 1, title: "Números 1-10", icon: "🔢",
+    desc: "Los diez primeros números",
+    words: [
+      { eu: "Bat", es: "Uno", pron: "bat" },
+      { eu: "Bi", es: "Dos", pron: "bi" },
+      { eu: "Hiru", es: "Tres", pron: "hi-ru" },
+      { eu: "Lau", es: "Cuatro", pron: "lau" },
+      { eu: "Bost", es: "Cinco", pron: "bost" },
+      { eu: "Sei", es: "Seis", pron: "sei" },
+      { eu: "Zazpi", es: "Siete", pron: "zaz-pi" },
+      { eu: "Zortzi", es: "Ocho", pron: "zor-tzi" },
+      { eu: "Bederatzi", es: "Nueve", pron: "be-de-rat-zi" },
+      { eu: "Hamar", es: "Diez", pron: "ha-mar" },
+    ]
+  },
+  {
+    id: 3, level: 1, title: "Colores", icon: "🎨",
+    desc: "Los colores más comunes",
+    words: [
+      { eu: "Gorria", es: "Rojo", pron: "go-rri-a" },
+      { eu: "Urdina", es: "Azul", pron: "ur-di-na" },
+      { eu: "Berdea", es: "Verde", pron: "ber-de-a" },
+      { eu: "Horia", es: "Amarillo", pron: "ho-ri-a" },
+      { eu: "Zuria", es: "Blanco", pron: "zu-ri-a" },
+      { eu: "Beltza", es: "Negro", pron: "bel-tza" },
+      { eu: "Laranja", es: "Naranja", pron: "la-ran-ja" },
+      { eu: "Arrosa", es: "Rosa", pron: "a-rro-sa" },
+    ]
+  },
+  {
+    id: 4, level: 1, title: "Familia", icon: "👨‍👩‍👧",
+    desc: "Miembros de la familia",
+    words: [
+      { eu: "Aita", es: "Padre", pron: "ai-ta" },
+      { eu: "Ama", es: "Madre", pron: "a-ma" },
+      { eu: "Anaia", es: "Hermano", pron: "a-nai-a" },
+      { eu: "Arreba", es: "Hermana", pron: "a-rre-ba" },
+      { eu: "Semea", es: "Hijo", pron: "se-me-a" },
+      { eu: "Alaba", es: "Hija", pron: "a-la-ba" },
+      { eu: "Aitona", es: "Abuelo", pron: "ai-to-na" },
+      { eu: "Amona", es: "Abuela", pron: "a-mo-na" },
+    ]
+  },
+  {
+    id: 5, level: 2, title: "Números 11-100", icon: "🔢",
+    desc: "Amplía tu dominio numérico",
+    words: [
+      { eu: "Hamaika", es: "Once", pron: "ha-mai-ka" },
+      { eu: "Hamabi", es: "Doce", pron: "ha-ma-bi" },
+      { eu: "Hamahiru", es: "Trece", pron: "ha-ma-hi-ru" },
+      { eu: "Hogei", es: "Veinte", pron: "ho-gei" },
+      { eu: "Hogeita hamar", es: "Treinta", pron: "ho-gei-ta ha-mar" },
+      { eu: "Berrogei", es: "Cuarenta", pron: "be-rro-gei" },
+      { eu: "Berrogeita hamar", es: "Cincuenta", pron: "be-rro-gei-ta ha-mar" },
+      { eu: "Hirurogei", es: "Sesenta", pron: "hi-ru-ro-gei" },
+      { eu: "Laurogei", es: "Ochenta", pron: "lau-ro-gei" },
+      { eu: "Ehun", es: "Cien", pron: "e-hun" },
+    ]
+  },
+  {
+    id: 6, level: 2, title: "Comida y bebida", icon: "🍎",
+    desc: "Vocabulario esencial del restaurante",
+    words: [
+      { eu: "Ura", es: "Agua", pron: "u-ra" },
+      { eu: "Ardoa", es: "Vino", pron: "ar-do-a" },
+      { eu: "Ogia", es: "Pan", pron: "o-gi-a" },
+      { eu: "Arraina", es: "Pescado", pron: "a-rrai-na" },
+      { eu: "Haragia", es: "Carne", pron: "ha-ra-gi-a" },
+      { eu: "Fruta", es: "Fruta", pron: "fru-ta" },
+      { eu: "Gazta", es: "Queso", pron: "gaz-ta" },
+      { eu: "Gatz", es: "Sal", pron: "gatz" },
+      { eu: "Kafea", es: "Café", pron: "ka-fe-a" },
+      { eu: "Esne", es: "Leche", pron: "es-ne" },
+    ]
+  },
+  {
+    id: 7, level: 2, title: "El tiempo", icon: "☀️",
+    desc: "Clima y estaciones del año",
+    words: [
+      { eu: "Eguzkia", es: "Sol", pron: "e-guz-ki-a" },
+      { eu: "Euria", es: "Lluvia", pron: "eu-ri-a" },
+      { eu: "Elurra", es: "Nieve", pron: "e-lu-rra" },
+      { eu: "Haizea", es: "Viento", pron: "hai-ze-a" },
+      { eu: "Udaberria", es: "Primavera", pron: "u-da-be-rri-a" },
+      { eu: "Uda", es: "Verano", pron: "u-da" },
+      { eu: "Udazkena", es: "Otoño", pron: "u-daz-ke-na" },
+      { eu: "Negua", es: "Invierno", pron: "ne-gu-a" },
+    ]
+  },
+  {
+    id: 8, level: 3, title: "Verbos esenciales", icon: "⚡",
+    desc: "Los verbos más usados en euskera",
+    words: [
+      { eu: "Joan", es: "Ir", pron: "jo-an" },
+      { eu: "Etorri", es: "Venir", pron: "e-to-rri" },
+      { eu: "Esan", es: "Decir", pron: "e-san" },
+      { eu: "Egin", es: "Hacer", pron: "e-gin" },
+      { eu: "Jakin", es: "Saber", pron: "ja-kin" },
+      { eu: "Ikusi", es: "Ver", pron: "i-ku-si" },
+      { eu: "Hartu", es: "Coger / Tomar", pron: "har-tu" },
+      { eu: "Eman", es: "Dar", pron: "e-man" },
+      { eu: "Ikasi", es: "Aprender", pron: "i-ka-si" },
+      { eu: "Hitz egin", es: "Hablar", pron: "hitz e-gin" },
+    ]
+  },
+  {
+    id: 9, level: 3, title: "Cuerpo humano", icon: "🫀",
+    desc: "Partes del cuerpo",
+    words: [
+      { eu: "Burua", es: "Cabeza", pron: "bu-ru-a" },
+      { eu: "Begiak", es: "Ojos", pron: "be-gi-ak" },
+      { eu: "Sudurra", es: "Nariz", pron: "su-du-rra" },
+      { eu: "Ahoa", es: "Boca", pron: "a-ho-a" },
+      { eu: "Eskua", es: "Mano", pron: "es-ku-a" },
+      { eu: "Oina", es: "Pie", pron: "oi-na" },
+      { eu: "Bihotza", es: "Corazón", pron: "bi-ho-tza" },
+      { eu: "Hankak", es: "Piernas", pron: "han-kak" },
+    ]
+  },
+  {
+    id: 10, level: 3, title: "Frases largas", icon: "🗣️",
+    desc: "Construcción de oraciones completas",
+    words: [
+      { eu: "Nire izena ... da", es: "Me llamo...", pron: "ni-re i-ze-na ... da" },
+      { eu: "Non bizi zara?", es: "¿Dónde vives?", pron: "non bi-zi za-ra" },
+      { eu: "Zer moduz?", es: "¿Cómo estás?", pron: "zer mo-duz" },
+      { eu: "Ondo nago", es: "Estoy bien", pron: "on-do na-go" },
+      { eu: "Ez dakit", es: "No sé", pron: "ez da-kit" },
+      { eu: "Lagundu iezadazu", es: "Ayúdame", pron: "la-gun-du ie-za-da-zu" },
+      { eu: "Zenbat da?", es: "¿Cuánto cuesta?", pron: "zen-bat da" },
+      { eu: "Maite zaitut", es: "Te quiero", pron: "mai-te zai-tut" },
+    ]
+  },
+];
+
+const PHRASES = [
+  {
+    cat: "Presentaciones",
+    items: [
+      { eu: "Kaixo, nire izena Aitor da", es: "Hola, me llamo Aitor", pron: "kai-sho, ni-re i-ze-na ai-tor da" },
+      { eu: "Zer moduz zaude?", es: "¿Cómo estás?", pron: "zer mo-duz zau-de" },
+      { eu: "Ondo nago, eskerrik asko", es: "Estoy bien, muchas gracias", pron: "on-do na-go, es-ke-rrik as-ko" },
+      { eu: "Atsegin dut zurekin ezagutzea", es: "Encantado de conocerte", pron: "at-se-gin dut zu-re-kin e-za-gut-ze-a" },
+    ]
+  },
+  {
+    cat: "En la calle",
+    items: [
+      { eu: "Non dago...?", es: "¿Dónde está...?", pron: "non da-go" },
+      { eu: "Galdu naiz", es: "Me he perdido", pron: "gal-du naiz" },
+      { eu: "Nola joan daiteke...?", es: "¿Cómo se va a...?", pron: "no-la jo-an dai-te-ke" },
+      { eu: "Ezker aldera", es: "A la izquierda", pron: "ez-ker al-de-ra" },
+      { eu: "Eskuin aldera", es: "A la derecha", pron: "es-kuin al-de-ra" },
+    ]
+  },
+  {
+    cat: "En el restaurante",
+    items: [
+      { eu: "Mahai bat nahi nuke", es: "Quisiera una mesa", pron: "ma-hai bat na-hi nu-ke" },
+      { eu: "Karta ekar dezakezu?", es: "¿Me puede traer la carta?", pron: "kar-ta e-kar de-za-ke-zu" },
+      { eu: "Hau zer da?", es: "¿Qué es esto?", pron: "hau zer da" },
+      { eu: "Gozoa da!", es: "¡Está delicioso!", pron: "go-zo-a da" },
+      { eu: "Kontua, mesedez", es: "La cuenta, por favor", pron: "kon-tu-a, me-se-dez" },
+    ]
+  },
+  {
+    cat: "Emergencias",
+    items: [
+      { eu: "Laguntza!", es: "¡Ayuda!", pron: "la-gunt-za" },
+      { eu: "Mediku bat behar dut", es: "Necesito un médico", pron: "me-di-ku bat be-har dut" },
+      { eu: "Poliziari deitu", es: "Llama a la policía", pron: "po-li-zia-ri dei-tu" },
+    ]
+  },
+];
+
+const GRAMMAR = [
+  {
+    title: "El euskera: una lengua única",
+    content: `El euskera (o <strong>euskara</strong>) es una lengua <strong>aislada</strong>: no está relacionada con ningún otro idioma del mundo. Es el idioma más antiguo de Europa occidental y su origen sigue siendo un misterio para los lingüistas.<br><br>
+    Se habla en el <strong>País Vasco</strong> (norte de España y suroeste de Francia) y tiene unos 750.000 hablantes.`,
+    highlight: "Euskara ez da indoeuroparra — El euskera no es indoeuropeo"
+  },
+  {
+    title: "Pronunciación básica",
+    table: {
+      headers: ["Letra", "Sonido", "Ejemplo"],
+      rows: [
+        ["x", "Como 'sh' en inglés (shaw)", "xake → sha-ke (ajedrez)"],
+        ["tx", "Como 'ch' española", "txakur → cha-kur (perro)"],
+        ["tz", "Como 'ts' (cats en inglés)", "batzuk → bat-suk (algunos)"],
+        ["z", "Como 's' suave", "zergatik → ser-ga-tik (por qué)"],
+        ["rr", "Erre vibrante fuerte", "gurra → gu-rra"],
+        ["h", "Aspirada suave (o muda según dialecto)", "hau → hau (esto)"],
+      ]
+    }
+  },
+  {
+    title: "El artículo en euskera",
+    content: `El euskera usa el sufijo <strong>-a</strong> (singular) o <strong>-ak</strong> (plural) como artículo definido, que se añade al final de la palabra.`,
+    table: {
+      headers: ["Sin artículo", "Con artículo (sing.)", "Con artículo (pl.)", "Significado"],
+      rows: [
+        ["etxe", "etxea", "etxeak", "casa / la casa / las casas"],
+        ["gizon", "gizona", "gizonak", "hombre / el hombre / los hombres"],
+        ["emakume", "emakumea", "emakumeak", "mujer / la mujer / las mujeres"],
+      ]
+    },
+    highlight: "etxe = casa | etxe-a = la casa | etxe-ak = las casas"
+  },
+  {
+    title: "Pronombres personales",
+    table: {
+      headers: ["Euskera", "Español"],
+      rows: [
+        ["Ni", "Yo"],
+        ["Hi", "Tú (informal íntimo)"],
+        ["Zu", "Usted / Tú (formal)"],
+        ["Hura", "Él / Ella"],
+        ["Gu", "Nosotros"],
+        ["Zuek", "Vosotros / Ustedes"],
+        ["Haiek", "Ellos / Ellas"],
+      ]
+    }
+  },
+  {
+    title: "Verbo 'ser/estar': IZAN",
+    content: `El verbo más importante. En euskera el verbo va <strong>al final de la frase</strong>.`,
+    table: {
+      headers: ["Pronombre", "Forma", "Ejemplo"],
+      rows: [
+        ["Ni", "naiz", "Ni ikaslea naiz — Yo soy estudiante"],
+        ["Zu", "zara", "Zu euskalduna zara — Tú eres vasco"],
+        ["Hura", "da", "Hura etxean da — Él/ella está en casa"],
+        ["Gu", "gara", "Gu lagunak gara — Nosotros somos amigos"],
+        ["Zuek", "zarete", "Zuek ikasle onak zarete — Vosotros sois buenos estudiantes"],
+        ["Haiek", "dira", "Haiek hemen dira — Ellos están aquí"],
+      ]
+    },
+    highlight: "¡Recuerda! El verbo siempre va AL FINAL de la oración."
+  },
+  {
+    title: "Casos gramaticales",
+    content: `El euskera es una lengua <strong>ergativa</strong> con muchos casos. Los más básicos:`,
+    table: {
+      headers: ["Caso", "Sufijo", "Uso", "Ejemplo"],
+      rows: [
+        ["Absolutivo", "-(a)", "Sujeto intransitivo / objeto directo", "Gizona etorri da (El hombre ha venido)"],
+        ["Ergativo", "-(a)k", "Sujeto de verbo transitivo", "Gizonak liburua irakurri du (El hombre ha leído el libro)"],
+        ["Dativo", "-(a)ri", "Objeto indirecto", "Gizonari eman (Dar al hombre)"],
+        ["Genitivo", "-(a)ren", "Posesión", "Gizonaren etxea (La casa del hombre)"],
+        ["Locativo", "-(a)n", "Lugar donde", "Etxean (En casa)"],
+      ]
+    }
+  },
+];
+
+// ═══════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════
+
+let state = JSON.parse(localStorage.getItem('euskara_state') || '{}');
+state.xp = state.xp || 0;
+state.completed = state.completed || [];
+state.scores = state.scores || {};
+
+function save() { localStorage.setItem('euskara_state', JSON.stringify(state)); }
+
+function addXP(n) {
+  state.xp += n;
+  save();
+  renderXP();
+}
+
+function renderXP() {
+  const xpPerLevel = 100;
+  const pct = (state.xp % xpPerLevel) / xpPerLevel * 100;
+  document.getElementById('xp-fill').style.width = pct + '%';
+  document.getElementById('xp-label').textContent = `XP: ${state.xp}`;
+}
+
+// ═══════════════════════════════════════
+// NAV
+// ═══════════════════════════════════════
+
+function showView(id) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + id).classList.add('active');
+  document.querySelectorAll('nav button').forEach((b, i) => {
+    b.classList.toggle('active', ['lecciones','frases','gramatica','progreso'][i] === id);
+  });
+  if (id === 'progreso') renderProgress();
+}
+
+// ═══════════════════════════════════════
+// LESSONS
+// ═══════════════════════════════════════
+
+function renderLessons() {
+  const grid = document.getElementById('lessons-grid');
+  grid.innerHTML = '';
+  LESSONS.forEach((l, i) => {
+    const unlocked = i === 0 || state.completed.includes(LESSONS[i-1].id);
+    const done = state.completed.includes(l.id);
+    const lvlClass = ['','b1','b2','b3'][l.level];
+    const lvlLabel = ['','Nivel 1','Nivel 2','Nivel 3'][l.level];
+    const card = document.createElement('div');
+    card.className = 'lesson-card' + (done ? ' completed' : '') + (unlocked ? '' : ' locked');
+    card.innerHTML = `
+      <div class="icon">${l.icon}</div>
+      <h3>${l.title}</h3>
+      <p>${l.desc}</p>
+      <span class="badge ${done ? 'done' : lvlClass}">${done ? '✓ Completada' : lvlLabel}</span>
+    `;
+    if (unlocked) card.onclick = () => openLesson(l);
+    grid.appendChild(card);
+  });
+}
+
+let lessonState = {};
+
+function openLesson(lesson) {
+  document.getElementById('lessons-list').style.display = 'none';
+  const det = document.getElementById('lesson-detail');
+  det.style.display = 'block';
+
+  lessonState = { lesson, cardIndex: 0, known: [], unknown: [], phase: 'flash', quizIndex: 0, score: 0 };
+  renderFlashPhase(det);
+}
+
+function backToLessons() {
+  document.getElementById('lessons-list').style.display = 'block';
+  document.getElementById('lesson-detail').style.display = 'none';
+  renderLessons();
+}
+
+function renderFlashPhase(container) {
+  const { lesson } = lessonState;
+  const words = lesson.words;
+  let idx = lessonState.cardIndex;
+
+  container.innerHTML = `
+    <button class="back-btn" onclick="backToLessons()">← Volver a lecciones</button>
+    <div class="lesson-header">
+      <h2>${lesson.icon} ${lesson.title} — Tarjetas</h2>
+      <p>Haz clic en la tarjeta para ver la traducción</p>
+    </div>
+    <div class="flashcard-area">
+      <div class="card-progress" id="card-prog">Tarjeta ${idx+1} de ${words.length}</div>
+      <div class="flashcard" id="flashcard" onclick="flipCard()">
+        <div class="card-face front">
+          <div class="word" id="card-eu">${words[idx].eu}</div>
+          <div class="hint">Haz clic para ver la traducción</div>
+        </div>
+        <div class="card-face back">
+          <div class="word" id="card-es">${words[idx].es}</div>
+          <div class="pronunciation" id="card-pron">📢 ${words[idx].pron}</div>
+        </div>
+      </div>
+      <div class="card-controls" id="card-btns" style="opacity:0; pointer-events:none">
+        <button class="card-controls btn-wrong" onclick="cardAnswer(false)">✗ No lo sabía</button>
+        <button class="card-controls btn-right" onclick="cardAnswer(true)">✓ Lo sabía</button>
+      </div>
+    </div>
+  `;
+}
+
+function flipCard() {
+  const card = document.getElementById('flashcard');
+  card.classList.toggle('flipped');
+  const btns = document.getElementById('card-btns');
+  btns.style.opacity = '1';
+  btns.style.pointerEvents = 'auto';
+}
+
+function cardAnswer(knew) {
+  const { lesson } = lessonState;
+  const words = lesson.words;
+  if (knew) lessonState.known.push(lessonState.cardIndex);
+  else lessonState.unknown.push(lessonState.cardIndex);
+
+  lessonState.cardIndex++;
+  if (lessonState.cardIndex >= words.length) {
+    startQuiz();
+  } else {
+    const idx = lessonState.cardIndex;
+    const card = document.getElementById('flashcard');
+    card.classList.remove('flipped');
+    document.getElementById('card-eu').textContent = words[idx].eu;
+    document.getElementById('card-es').textContent = words[idx].es;
+    document.getElementById('card-pron').textContent = '📢 ' + words[idx].pron;
+    document.getElementById('card-prog').textContent = `Tarjeta ${idx+1} de ${words.length}`;
+    const btns = document.getElementById('card-btns');
+    btns.style.opacity = '0';
+    btns.style.pointerEvents = 'none';
+  }
+}
+
+function startQuiz() {
+  lessonState.phase = 'quiz';
+  lessonState.quizIndex = 0;
+  lessonState.score = 0;
+  lessonState.quizQuestions = buildQuiz(lessonState.lesson.words);
+  renderQuizQuestion(document.getElementById('lesson-detail'));
+}
+
+function buildQuiz(words) {
+  const shuffled = [...words].sort(() => Math.random() - 0.5);
+  const q = shuffled.slice(0, Math.min(8, words.length));
+  return q.map(w => {
+    const direction = Math.random() > 0.5 ? 'eu2es' : 'es2eu';
+    const distractors = words.filter(x => x !== w).sort(() => Math.random() - 0.5).slice(0, 3);
+    const correct = direction === 'eu2es' ? w.es : w.eu;
+    const opts = [correct, ...distractors.map(d => direction === 'eu2es' ? d.es : d.eu)].sort(() => Math.random() - 0.5);
+    return { question: direction === 'eu2es' ? w.eu : w.es, correct, opts, dir: direction };
+  });
+}
+
+function renderQuizQuestion(container) {
+  const { quizQuestions, quizIndex } = lessonState;
+  if (quizIndex >= quizQuestions.length) { renderResult(container); return; }
+  const q = quizQuestions[quizIndex];
+  const dir = q.dir === 'eu2es' ? 'Euskera → Español' : 'Español → Euskera';
+  container.innerHTML = `
+    <button class="back-btn" onclick="backToLessons()">← Volver a lecciones</button>
+    <div class="lesson-header">
+      <h2>${lessonState.lesson.icon} ${lessonState.lesson.title} — Quiz</h2>
+      <p>Pregunta ${quizIndex+1} de ${quizQuestions.length}</p>
+    </div>
+    <div class="quiz-question">
+      <h3>${q.question}</h3>
+      <div class="source">${dir}</div>
+      <div class="options">
+        ${q.opts.map(o => `<button class="option-btn" onclick="selectOption(this,'${escHtml(o)}','${escHtml(q.correct)}')">${o}</button>`).join('')}
+      </div>
+      <div class="quiz-feedback" id="quiz-fb"></div>
+    </div>
+    <button class="next-btn" id="next-btn" onclick="nextQuestion()" disabled>Siguiente →</button>
+  `;
+}
+
+function escHtml(s) { return s.replace(/'/g, "\\'"); }
+
+function selectOption(btn, chosen, correct) {
+  document.querySelectorAll('.option-btn').forEach(b => b.disabled = true);
+  const fb = document.getElementById('quiz-fb');
+  if (chosen === correct) {
+    btn.classList.add('correct');
+    fb.textContent = '✓ ¡Correcto!';
+    fb.className = 'quiz-feedback ok';
+    lessonState.score++;
+  } else {
+    btn.classList.add('wrong');
+    fb.textContent = `✗ Era: ${correct}`;
+    fb.className = 'quiz-feedback fail';
+    document.querySelectorAll('.option-btn').forEach(b => { if (b.textContent === correct) b.classList.add('correct'); });
+  }
+  document.getElementById('next-btn').disabled = false;
+}
+
+function nextQuestion() {
+  lessonState.quizIndex++;
+  renderQuizQuestion(document.getElementById('lesson-detail'));
+}
+
+function renderResult(container) {
+  const { score, quizQuestions, lesson } = lessonState;
+  const total = quizQuestions.length;
+  const pct = Math.round(score / total * 100);
+  const passed = pct >= 60;
+  const xpEarned = passed ? 20 + Math.round(pct / 5) : 5;
+
+  if (passed && !state.completed.includes(lesson.id)) {
+    state.completed.push(lesson.id);
+    addXP(xpEarned);
+    save();
+  }
+
+  container.innerHTML = `
+    <div class="result-box">
+      <div class="score">${pct}%</div>
+      <h2>${passed ? '🎉 ¡Excelente trabajo!' : '💪 ¡Sigue practicando!'}</h2>
+      <p>${score} de ${total} respuestas correctas${passed ? ` · +${xpEarned} XP ganados` : ''}</p>
+      ${passed ? `<p style="color:var(--green);font-weight:600">✓ Lección completada</p>` : ''}
+      <div>
+        <button onclick="openLesson(lessonState.lesson)">Repetir lección</button>
+        <button onclick="backToLessons()">Otras lecciones</button>
+      </div>
+    </div>
+  `;
+}
+
+// ═══════════════════════════════════════
+// PHRASES
+// ═══════════════════════════════════════
+
+function renderPhrases() {
+  const c = document.getElementById('phrases-content');
+  c.innerHTML = PHRASES.map(g => `
+    <div class="phrase-group">
+      <h3>${g.cat}</h3>
+      ${g.items.map(p => `
+        <div class="phrase-item">
+          <div class="phrase-text">
+            <div class="eu">${p.eu}</div>
+            <div class="es">${p.es}</div>
+            <div class="pron">${p.pron}</div>
+          </div>
+          <button class="play-btn" onclick="speak('${p.eu.replace(/'/g,"\\'")}')">▶ Escuchar</button>
+        </div>
+      `).join('')}
+    </div>
+  `).join('');
+}
+
+function speak(text) {
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'eu-EU';
+    u.rate = 0.85;
+    window.speechSynthesis.speak(u);
+  } else {
+    alert('Tu navegador no soporta síntesis de voz.');
+  }
+}
+
+// ═══════════════════════════════════════
+// GRAMMAR
+// ═══════════════════════════════════════
+
+function renderGrammar() {
+  const c = document.getElementById('grammar-content');
+  c.innerHTML = GRAMMAR.map(g => `
+    <div class="grammar-section">
+      <h3>${g.title}</h3>
+      ${g.content ? `<p>${g.content}</p>` : ''}
+      ${g.highlight ? `<div class="highlight">${g.highlight}</div>` : ''}
+      ${g.table ? `
+        <table>
+          <tr>${g.table.headers.map(h => `<th>${h}</th>`).join('')}</tr>
+          ${g.table.rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}
+        </table>
+      ` : ''}
+    </div>
+  `).join('');
+}
+
+// ═══════════════════════════════════════
+// PROGRESS
+// ═══════════════════════════════════════
+
+function renderProgress() {
+  const done = state.completed.length;
+  const total = LESSONS.length;
+  const level = Math.floor(state.xp / 100) + 1;
+  const xpInLevel = state.xp % 100;
+  const achs = [];
+  if (done >= 1) achs.push({ e: '🌱', t: 'Primera lección' });
+  if (done >= 5) achs.push({ e: '⭐', t: '5 lecciones' });
+  if (done >= 10) achs.push({ e: '🏆', t: 'Todas las lecciones' });
+  if (state.xp >= 100) achs.push({ e: '💎', t: 'Nivel 2' });
+  if (state.xp >= 200) achs.push({ e: '🔥', t: 'Nivel 3' });
+
+  document.getElementById('progress-content').innerHTML = `
+    <div class="progress-section">
+      <h3>Nivel ${level}</h3>
+      <div class="stat-row"><span class="stat-label">XP total</span><span class="stat-val">${state.xp}</span></div>
+      <div class="level-bar-wrap">
+        <div style="font-size:0.8rem;color:var(--muted)">XP para el siguiente nivel: ${xpInLevel}/100</div>
+        <div class="level-bar"><div class="level-fill" style="width:${xpInLevel}%"></div></div>
+      </div>
+    </div>
+    <div class="progress-section">
+      <h3>Lecciones</h3>
+      <div class="stat-row"><span class="stat-label">Completadas</span><span class="stat-val">${done} / ${total}</span></div>
+      <div class="level-bar"><div class="level-fill" style="width:${done/total*100}%"></div></div>
+    </div>
+    <div class="progress-section">
+      <h3>Logros</h3>
+      ${achs.length === 0 ? '<p style="color:var(--muted)">Completa tu primera lección para ganar logros.</p>' : ''}
+      <div class="achievements">
+        ${achs.map(a => `<div class="ach">${a.e} ${a.t}</div>`).join('')}
+      </div>
+    </div>
+    <div class="progress-section">
+      <h3>Reiniciar progreso</h3>
+      <p style="color:var(--muted);margin-bottom:12px;font-size:0.9rem">Borra todos los datos y empieza desde cero.</p>
+      <button onclick="resetProgress()" style="padding:10px 20px;background:var(--red);color:white;border:none;border-radius:8px;cursor:pointer;font-weight:600">Reiniciar</button>
+    </div>
+  `;
+}
+
+function resetProgress() {
+  if (confirm('¿Seguro que quieres borrar todo tu progreso?')) {
+    state = { xp: 0, completed: [], scores: {} };
+    save();
+    renderXP();
+    renderProgress();
+    renderLessons();
+  }
+}
+
+// ═══════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════
+
+renderXP();
+renderLessons();
+renderPhrases();
+renderGrammar();
+</script>
+</body>
+</html>
